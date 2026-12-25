@@ -1,11 +1,11 @@
-# DQH Games
+# Qihua Games
 
 Welcome to my game collection!
 Every game has AI mode and retrack system
 
 ## Play Games
 
-[🌐 Open DQH Games Website](https://diqh8140-max.github.io/web-games/)
+[🌐 Open Qihua Games Website](https://diqh8140-max.github.io/web-games/)
 
 ## Games
 

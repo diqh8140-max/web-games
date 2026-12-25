@@ -19,26 +19,40 @@ h1{
     margin-bottom:15px;
 }
 
-canvas{
-    background-color:#111;
-    
-    border:3px solid white;
+canvas {
+    background-color: #111;
+    border: 3px solid white;
+
+    display: block;
+    flex-shrink: 1;
+
+    max-width: 100%;
+    height: auto;
+
+    box-sizing: border-box;
 }
 
-.game-layout{
-    display:flex;
-    align-items:flex-start;
-    gap:20px;
+.game-layout {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 20px;
+
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .game-container{
     position:relative;
 }
 
-.control-panel{
-    display:flex;
-    flex-direction:column;
-    gap:12px;
+.control-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    flex-shrink: 0;
 }
 
 .panel-btn{
@@ -275,4 +289,101 @@ canvas{
 
 #resetDefaults:hover {
     background: #a33b3b;
+}
+
+#setupPanel {
+    background: #303030;
+    border: 1px solid #555;
+    border-radius: 10px;
+
+    padding: 20px;
+    margin-bottom: 20px;
+
+    width: min(500px, 90vw);
+
+    box-sizing: border-box;
+}
+
+#setupPanel h2 {
+    color: lime;
+    text-align: center;
+}
+
+.setup-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+
+    flex-wrap: wrap;
+}
+
+.setup-row input {
+    width: 65px;
+    padding: 8px;
+
+    background: #151515;
+    color: white;
+
+    border: 1px solid #666;
+    border-radius: 5px;
+}
+
+#startBtn {
+    display: block;
+
+    width: 100%;
+    padding: 12px;
+
+    margin-top: 18px;
+
+    background: #176B35;
+    color: white;
+
+    border: 1px solid lime;
+    border-radius: 7px;
+
+    font-size: 18px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+#startBtn:hover {
+    background: #26994B;
+}
+
+#gameMessage {
+    text-align: center;
+    color: #aaa;
+    font-size: 13px;
+}
+
+@media (max-width: 760px) {
+
+    .game-layout {
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+    }
+
+    .control-panel {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .panel-btn {
+        width: 60px;
+        height: 60px;
+    }
+
+    canvas {
+        max-width: 95vw;
+    }
+
+    .timeline-container {
+        width: 90vw;
+    }
 }

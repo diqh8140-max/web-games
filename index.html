@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DQH Games</title>
+
+    <style>
+        body {
+            background: #202020;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            color: lime;
+        }
+
+        .games {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-top: 40px;
+        }
+
+        .game {
+            background: #303030;
+            border: 1px solid #555;
+            border-radius: 12px;
+            padding: 25px;
+            width: 200px;
+            text-decoration: none;
+            color: white;
+            transition: 0.2s;
+        }
+
+        .game:hover {
+            border-color: lime;
+            transform: translateY(-5px);
+        }
+
+        .game h2 {
+            color: lime;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>DQH Games</h1>
+    <p>Welcome to my game collection!</p>
+
+    <div class="games">
+
+        <a class="game" href="./snake/">
+            <h2>Snake</h2>
+            <p>Play Snake with AI</p>
+        </a>
+
+        <a class="game" href="./flappy-bird/">
+            <h2>Flappy Bird</h2>
+            <p>Coming Soon</p>
+        </a>
+
+    </div>
+
+</body>
+</html>

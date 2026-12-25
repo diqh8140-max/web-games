@@ -2,15 +2,74 @@
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-const WIDTH = 20;
-const HEIGHT = 20;
+let WIDTH = 20;
+let HEIGHT = 20;
 
 const BOARD_PIXEL_SIZE = 600;
 
-const GRID_SIZE = BOARD_PIXEL_SIZE / Math.max(WIDTH, HEIGHT);
+let GRID_SIZE = Math.floor(
+    BOARD_PIXEL_SIZE / Math.max(WIDTH, HEIGHT)
+);
 
-canvas.width = WIDTH * GRID_SIZE;
-canvas.height = HEIGHT * GRID_SIZE;
+let started = false;
+let paused = true;
+
+function startGame() {
+
+    const width = Number(
+        document.getElementById("boardWidth").value
+    );
+
+    const height = Number(
+        document.getElementById("boardHeight").value
+    );
+
+    // Validate input
+    if (
+        !Number.isInteger(width) ||
+        !Number.isInteger(height) ||
+        width < 5 ||
+        height < 5 ||
+        width > 60 ||
+        height > 60
+    ) {
+
+        document.getElementById("gameMessage").textContent =
+            "Width and Height must be integers between 5 and 60.";
+
+        return;
+    }
+
+    // Configure board
+    configureBoard(width, height);
+
+    // Start
+    started = true;
+    paused = false;
+
+    saveHistory();
+
+    drawGame();
+
+    document.getElementById("gameMessage").textContent =
+        `Playing on ${WIDTH} × ${HEIGHT} board`;
+
+}
+
+document.getElementById("startBtn")
+    .addEventListener("click", startGame);
+
+function configureBoard(width, height) {
+    WIDTH = width;
+    HEIGHT = height;
+
+    GRID_SIZE = Math.floor(
+        BOARD_PIXEL_SIZE / Math.max(WIDTH, HEIGHT)
+    );
+
+    canvas.width = WIDTH * GRID_SIZE;
+    canvas.height = HEIGHT * GRID_SIZE;
+}
 
 // Snake body
 let snake = [
@@ -22,6 +81,8 @@ let snake = [
 // Direction
 let dx = 1;
 let dy = 0;
+
+let turnLocked = false;
 
 let score = 0;
 let gameOver = false;
@@ -185,7 +246,10 @@ function restartGame() {
     dx = 1;
     dy = 0;
 
+    turnLocked=false;
+
     score = 0;
+    started = true;
     gameOver = false;
     paused = false;
 
@@ -198,6 +262,8 @@ function restartGame() {
     document.getElementById("score").textContent = "Score: 0";
 
     saveHistory();
+
+    aiSnake.reset();
 
     drawGame();
 }
@@ -323,7 +389,8 @@ const defaultKeyBindings = {
     down: "ArrowDown",
     left: "ArrowLeft",
     right: "ArrowRight",
-    restart: "r"
+    restart: "r",
+    pause:" "
 };
 
 let keyBindings = {
@@ -359,6 +426,11 @@ const capturedKey = document.getElementById("capturedKey");
 
 const confirmKey = document.getElementById("confirmKey");
 const cancelKey = document.getElementById("cancelKey");
+
+document.getElementById("pauseKey").textContent =
+    keyBindings.pause === " "
+        ? "Space"
+        : keyBindings.pause;
 
 document.querySelectorAll(".edit-btn").forEach(button => {
 
@@ -455,66 +527,111 @@ function keyControl() {
 
     document.addEventListener("keydown", function(event) {
 
-        // Do not control snake while editing keys
+        // Editing key bindings
         if (editingAction !== null) {
             return;
         }
 
         const key = event.key.toLowerCase();
 
-        // Prevent browser scrolling
-        const movementKeys = [
-            keyBindings.up,
-            keyBindings.down,
-            keyBindings.left,
-            keyBindings.right
-        ];
-
-        if (movementKeys.some(k => k.toLowerCase() === key)) {
+        // Prevent scrolling
+        if (
+            [
+                keyBindings.up,
+                keyBindings.down,
+                keyBindings.left,
+                keyBindings.right,
+                keyBindings.pause
+            ].some(k => k.toLowerCase() === key)
+        ) {
             event.preventDefault();
         }
 
         // Restart
         if (key === keyBindings.restart.toLowerCase()) {
+
+            if (!started) return;
+
             restartGame();
             return;
         }
 
-        if (gameOver) return;
+        // Pause / Resume
+        if (key === keyBindings.pause.toLowerCase()) {
 
-        // Up
-        if (key === keyBindings.up.toLowerCase() && dy !== 1) {
-            dx = 0;
-            dy = -1;
-        }
-
-        // Down
-        else if (key === keyBindings.down.toLowerCase() && dy !== -1) {
-            dx = 0;
-            dy = 1;
-        }
-
-        // Left
-        else if (key === keyBindings.left.toLowerCase() && dx !== 1) {
-            dx = -1;
-            dy = 0;
-        }
-
-        // Right
-        else if (key === keyBindings.right.toLowerCase() && dx !== -1) {
-            dx = 1;
-            dy = 0;
-        }
-
-        else if (event.code === "Space") {
-
-            event.preventDefault();
+            if (!started || gameOver || event.repeat) {
+                return;
+            }
 
             paused = !paused;
+
+            // If resuming from an older history state,
+            // discard the future and continue from here.
+            if (!paused) {
+
+                history = history.slice(0, historyIndex + 1);
+
+                updateTimeline();
+            }
 
             drawGame();
 
             return;
+        }
+
+        if (!started || gameOver) {
+            return;
+        }
+
+        // While paused, left/right navigate history
+        if (paused) {
+
+            if (key === keyBindings.left.toLowerCase()) {
+                loadHistory(historyIndex - 1);
+            }
+
+            else if (key === keyBindings.right.toLowerCase()) {
+                loadHistory(historyIndex + 1);
+            }
+
+            return;
+        }
+
+        // Movement
+        // Movement
+        if (turnLocked) {
+            return;
+        }
+
+        let nextDx = dx;
+        let nextDy = dy;
+
+        if (key === keyBindings.up.toLowerCase() && dy !== 1) {
+            nextDx = 0;
+            nextDy = -1;
+        }
+
+        else if (key === keyBindings.down.toLowerCase() && dy !== -1) {
+            nextDx = 0;
+            nextDy = 1;
+        }
+
+        else if (key === keyBindings.left.toLowerCase() && dx !== 1) {
+            nextDx = -1;
+            nextDy = 0;
+        }
+
+        else if (key === keyBindings.right.toLowerCase() && dx !== -1) {
+            nextDx = 1;
+            nextDy = 0;
+        }
+
+        // Only lock when direction actually changes
+        if (nextDx !== dx || nextDy !== dy) {
+            dx = nextDx;
+            dy = nextDy;
+
+            turnLocked = true;
         }
 
     });
@@ -581,8 +698,6 @@ setupHoldButton(backBtn, () => {
 setupHoldButton(forwardBtn, () => {
     loadHistory(historyIndex + 1);
 });
-
-let paused = false;
 
 const resetDefaults =
     document.getElementById("resetDefaults");
@@ -659,6 +774,10 @@ function checkCollision() {
 
 function gameLoop() {
 
+    if (!started){
+        return;
+    }
+
     //Paused: don't move the snake
     if(paused){
         return;
@@ -682,7 +801,26 @@ function gameLoop() {
         return;
     }
 
+    if (AI_MODE) {
+        const direction = aiDecision(
+            snake,
+            food,
+            WIDTH,
+            HEIGHT,
+            GRID_SIZE
+        );
+
+        console.log("AI direction:", direction);
+        
+        if (direction) {
+            dx = direction.dx;
+            dy = direction.dy;
+        }
+    }
+
     moveSnake();
+
+    turnLocked=false;
 
     if (checkCollision()) {
         gameOver = true;

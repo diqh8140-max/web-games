@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1.0">
-    <title>auto snake</title>
+    <title>snake</title>
 
     <link rel="stylesheet" href="style.css">
 </head>
@@ -13,6 +13,46 @@
     <h1>Snake</h1>
 
     <div id="score">Score:0</div>
+
+
+    <div id="setupPanel">
+
+        <h2>Game Setup</h2>
+
+        <div class="setup-row">
+
+            <label for="boardWidth">Width</label>
+
+            <input
+                type="number"
+                id="boardWidth"
+                min="5"
+                max="60"
+                value="20"
+            >
+
+            <label for="boardHeight">Height</label>
+
+            <input
+                type="number"
+                id="boardHeight"
+                min="5"
+                max="60"
+                value="20"
+            >
+
+        </div>
+
+        <button id="startBtn">
+            START
+        </button>
+
+        <p id="gameMessage">
+            Configure your board and press START.
+        </p>
+
+    </div>
+
 
     <div class="game-layout">
         <!-- Game -->
@@ -101,6 +141,18 @@
         <button class="edit-btn" data-action="restart">EDIT</button>
     </div>
 
+    <div class="key-row">
+
+        <span>Pause / Resume</span>
+
+        <span id="pauseKey">Space</span>
+
+        <button class="edit-btn" data-action="pause">
+            EDIT
+        </button>
+
+    </div>
+
     <div id="keyCapture" class="hidden">
 
         <h3>Listening for key...</h3>
@@ -124,7 +176,7 @@
 </div>
 
     
-
+    <script src="aiSnake.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

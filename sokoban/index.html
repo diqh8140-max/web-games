@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+              content="width=device-width,initial-scale=1.0">
+        <title>Sokoban</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <header>
+            <h1>Sokoban</h1>
+            <p>Push every box onto a target</p>
+        </header>
+        <main class="layout">
+            <!-- Game area-->
+             <section class="game-panel">
+                <div id="status">Playing</div>
+                <div id="game-board"></div>
+                <p id="message"></p>
+             </section>
+
+             <!-- Right sidebar-->
+              <aside class="sidebar">
+                <h2>Controls</h2>
+                <button id="undo">← Undo</button>
+                <button id="redo">Redo →</button>
+
+                <hr>
+
+                <button id="edit-mode">
+                    Start Edit Level
+                </button>
+
+                <div id="editor-tools">
+
+                    <h3>Tile Palette</h3>
+
+                    <button data-tool="wall">Wall</button>
+                    <button data-tool="floor">Empty</button>
+                    <button data-tool="box">Box</button>
+                    <button data-tool="goal">Goal</button>
+                    <button data-tool="player">Player</button>
+                </div>
+
+                <hr>
+
+                <button id="generate-level">
+                    🎲 Generate Level    
+                </button>
+                <label for="difficulty">Difficulty</label>
+
+                <select id="difficulty">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                    <option value="expert">Expert</option>
+                </select>
+
+                <button id="solve-ai">
+                    🤖 Solve with AI
+                </button>
+                <button id="stop-ai">
+                    Stop AI
+                </button>
+
+                <button id="start-game">Start Game</button>
+                <button id="reset">Reset Level</button>
+              </aside>
+        </main>
+        
+        <script src="ai.js"></script>
+        <script src="script.js"></script>
+    </body>
+</html>

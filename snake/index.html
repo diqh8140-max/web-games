@@ -14,7 +14,116 @@
 
     <div id="score">Score:0</div>
 
-    <canvas id="gameCanvas"></canvas>
+    <div class="game-layout">
+        <!-- Game -->
+         <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+         </div>
+
+         <!-- Control Panel-->
+          <div class="control-panel">
+                <button id="controlBtn" class="panel-btn">
+                    <span></span>
+                    <small>Control</small>
+                </button>
+
+                <button id="aiBtn" class="panel-btn">
+                    <span>AI</span>
+                    <small>AI MODE</small>
+                </button>
+
+                <div class="retrack-controls">
+                    <button id="backBtn" class="panel-btn arrow-btn">
+                        ←
+                    </button>
+                    <button id="forwardBtn" class="panel-btn arrow-btn">
+                        →
+                    </button>
+                </div>
+
+                <div class="timeline-container">
+
+                    <label for="historyTimeline">
+                        GAME HISTORY
+                    </label>
+
+                    <input
+                        type="range"
+                        id="historyTimeline"
+                        min="0"
+                        max="0"
+                        value="0"
+                        step="1"
+                    >
+
+                    <div class="timeline-info">
+                        <span id="currentFrame">0</span>
+                        /
+                        <span id="totalFrames">0</span>
+                    </div>
+
+                </div>
+          </div>
+    </div>
+
+    
+<div id="controlInfo" class="info-panel hidden">
+
+    <h2>Key Configuration</h2>
+
+    <div class="key-row">
+        <span>Move Up</span>
+        <span id="upKey">ArrowUp</span>
+        <button class="edit-btn" data-action="up">EDIT</button>
+    </div>
+
+    <div class="key-row">
+        <span>Move Down</span>
+        <span id="downKey">ArrowDown</span>
+        <button class="edit-btn" data-action="down">EDIT</button>
+    </div>
+
+    <div class="key-row">
+        <span>Move Left</span>
+        <span id="leftKey">ArrowLeft</span>
+        <button class="edit-btn" data-action="left">EDIT</button>
+    </div>
+
+    <div class="key-row">
+        <span>Move Right</span>
+        <span id="rightKey">ArrowRight</span>
+        <button class="edit-btn" data-action="right">EDIT</button>
+    </div>
+
+    <div class="key-row">
+        <span>Restart</span>
+        <span id="restartKey">R</span>
+        <button class="edit-btn" data-action="restart">EDIT</button>
+    </div>
+
+    <div id="keyCapture" class="hidden">
+
+        <h3>Listening for key...</h3>
+
+        <p>Press any key on your keyboard.</p>
+
+        <div id="capturedKey">Waiting...</div>
+
+        <button id="confirmKey" disabled>CONFIRM</button>
+
+        <button id="cancelKey">CANCEL</button>
+
+    </div>
+
+    <button id="resetDefaults">
+        RESET DEFAULTS
+    </button>
+
+    <button id="closeInfo">CLOSE</button>
+
+</div>
+
+    
 
     <script src="script.js"></script>
 </body>

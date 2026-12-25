@@ -24,3 +24,255 @@ canvas{
     
     border:3px solid white;
 }
+
+.game-layout{
+    display:flex;
+    align-items:flex-start;
+    gap:20px;
+}
+
+.game-container{
+    position:relative;
+}
+
+.control-panel{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+}
+
+.panel-btn{
+    width:75px;
+    height:75px;
+
+    background:#303030;
+    color:white;
+
+    border:1px solid #555;
+    border-radius: 10px;
+
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+
+    cursor:pointer;
+
+    transition:0.15s;
+}
+
+.panel-btn:hover{
+    background:#505050;
+    border-color:lime;
+}
+
+.panel-btn:active{
+    transform:scale(0.94);
+}
+
+.panel-btn span{
+    font-size:25px;
+}
+
+.panel-btn small{
+    font-size:10px;
+    margin-top:5px;
+}
+
+.retrack-controls{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.arrow-btn{
+    font-size:30px;
+}
+
+.info-panel{
+    position:fixed;
+    top:50%;
+    left:50%;
+
+    transform:translate(-50%,-50%);
+
+    background:#303030;
+    color:white;
+
+    border:2px solid lime;
+    border-radius:12px;
+
+    padding:25px;;
+    z-index:10;
+}
+
+.hidden{
+    display:none;
+}
+
+#aibtn.active{
+    background:#176B35;
+    border-color:lime;
+}
+
+
+.info-panel {
+    width: 320px;
+    max-width: 85vw;
+
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+
+    background: #252525;
+    color: white;
+
+    border: 2px solid lime;
+    border-radius: 12px;
+
+    padding: 20px;
+    z-index: 10;
+}
+
+.key-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.key-row span:nth-child(2) {
+    color: #96FF96;
+    font-family: monospace;
+}
+
+.edit-btn {
+    background: #444;
+    color: white;
+
+    border: 1px solid #777;
+    border-radius: 5px;
+
+    padding: 7px 12px;
+    cursor: pointer;
+}
+
+.edit-btn:hover {
+    background: #176B35;
+}
+
+#keyCapture {
+    background: #151515;
+    border: 1px solid lime;
+    border-radius: 8px;
+
+    padding: 15px;
+    margin-top: 20px;
+
+    text-align: center;
+}
+
+#capturedKey {
+    font-size: 28px;
+    color: lime;
+    margin: 15px;
+}
+
+#confirmKey,
+#cancelKey,
+#closeInfo {
+    padding: 9px 15px;
+    margin: 5px;
+
+    cursor: pointer;
+}
+
+#confirmKey:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.arrow-btn {
+    width: 75px;
+    height: 75px;
+
+    font-size: 30px;
+
+    background: #303030;
+    color: white;
+
+    border: 1px solid #555;
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    user-select: none;
+    touch-action: none;
+}
+
+.arrow-btn:hover {
+    border-color: lime;
+}
+
+.arrow-btn:active,
+.arrow-btn.pressed {
+    background: #176B35;
+    border-color: lime;
+
+    box-shadow: 0 0 15px lime;
+    transform: scale(0.95);
+}
+
+.timeline-container {
+    width: min(600px, 90vw);
+
+    margin-top: 20px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    color: white;
+}
+
+#historyTimeline {
+    width: 100%;
+
+    cursor: pointer;
+    accent-color: lime;
+}
+
+.timeline-info {
+    display: flex;
+    justify-content: space-between;
+
+    font-family: monospace;
+    color: #96FF96;
+}
+
+#resetDefaults {
+    width: 100%;
+
+    padding: 12px;
+
+    margin-top: 15px;
+
+    background: #713333;
+    color: white;
+
+    border: 1px solid #aa5555;
+    border-radius: 6px;
+
+    cursor: pointer;
+}
+
+#resetDefaults:hover {
+    background: #a33b3b;
+}

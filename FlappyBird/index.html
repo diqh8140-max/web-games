@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport"
+            content="width=device-width,initital-scale=1.0">
+        <title>Flappy Bird</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <main class="container">
+            <section class="game-section">
+                <h1>Flappy Bird</h1>
+                <canvas id="gameCanvas"
+                        width="480"
+                        height="640">
+                </canvas>
+
+                <p id="gameStatus">
+                    Press SPACE to start
+                </p>
+            </section>
+
+            <aside class="control-panel">
+                <h2>AI Control</h2>
+                <button id="aiButton">
+                    AI Mode:OFF
+                </button>
+
+                <hr>
+
+                <h2>Game Control</h2>
+
+                <button id="restartButton">
+                    Restart
+                </button>
+
+                <button id="pauseButton">
+                    Pause
+                </button>
+
+                <hr>
+
+                 <h2>Replay System</h2>
+
+                <label for="replaySlider">
+                    Timeline
+                </label>
+
+                <input
+                    type="range"
+                    id="replaySlider"
+                    min="0"
+                    max="0"
+                    value="0"
+                >
+
+                <p id="replayInfo">
+                    Frame: 0
+                </p>
+
+                <button id="resumeButton">
+                    Resume Live
+                </button>
+            </aside>
+        </main>
+        <script src="ai.js"></script>
+        <script src="script.js"></script>
+    </body>
+</html>

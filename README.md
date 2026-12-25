@@ -10,4 +10,4 @@ Every game has AI mode and retrack system
 ## Games
 
 - [Snake](https://diqh8140-max.github.io/web-games/snake/)
-- Flappy Bird (Coming Soon)
+- [Flappy Bird](https://diqh8140-max.github.io/web-games/FlappyBird)

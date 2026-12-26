@@ -1,0 +1,112 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mario Engine</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+        <h1>Mario Engine</h1>
+        <p>2D Platformer Game Engine</p>
+    </header>
+
+    <main>
+
+        <section class="game-container">
+
+            <div class="game-header">
+                <h2>Game Window</h2>
+                <span class="status">READY</span>
+            </div>
+
+            <div class="canvas-container">
+                <canvas id="game" width="800" height="600">
+                    Your browser does not support Canvas.
+                </canvas>
+            </div>
+
+            <div class="game-controls">
+                <button id="ai-button" class="ai-button">
+                    AI Mode
+                </button>
+            </div>
+
+        </section>
+
+        <aside class="controls-panel">
+
+            <h2>Controls</h2>
+
+            <div class="control-group">
+                <h3>Movement</h3>
+
+                <div class="control-row">
+                    <span>Move Left</span>
+                    <kbd>←</kbd>
+                </div>
+
+                <div class="control-row">
+                    <span>Move Right</span>
+                    <kbd>→</kbd>
+                </div>
+
+                <div class="control-row">
+                    <span>Jump</span>
+                    <kbd>Space</kbd>
+                </div>
+
+                <div class="control-row">
+                    <span>Sprint</span>
+                    <kbd>Z</kbd>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Abilities</h3>
+
+                <div class="control-row">
+                    <span>Fireball</span>
+                    <kbd>X</kbd>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Time Control</h3>
+
+                <div class="control-row">
+                    <span>Rewind Time</span>
+                    <kbd>SHIFT</kbd>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>Other</h3>
+
+                <div class="control-row">
+                    <span>Pause</span>
+                    <kbd>ESC</kbd>
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <footer>
+        <p>Mario Engine | Built with JavaScript & Canvas</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>
+```

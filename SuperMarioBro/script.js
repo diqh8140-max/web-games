@@ -91,17 +91,56 @@ class Player extends Sprite {
         this.sprinting = false;
 
         this.direction = 1;
+
+        this.level = 0;
+        this.fireAbility = false;
+
+        this.starTimer = 0;
+
+        this.damageCooldown = 0;
+        this.dead = false;
     }
 
     update(keys) {
 
-        this.previousX=this.x;
-        this.previousY=this.y;
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // Reduce damage cooldown
+        if (this.damageCooldown > 0) {
+            this.damageCooldown--;
+        }
+
+        // Star invincibility timer
+        if (this.starTimer > 0) {
+
+            this.starTimer--;
+
+            const colors = [
+                "#FF0000",
+                "#FF9900",
+                "#FFFF00",
+                "#00FF00",
+                "#00FFFF",
+                "#0066FF",
+                "#9900FF"
+            ];
+
+            this.color = colors[
+                Math.floor(this.starTimer / 5) % colors.length
+            ];
+
+        } else {
+
+            // Restore normal Mario color
+            this.color = this.level >= 2 ? "white" : "red";
+        }
+
+        if (this.dead) return;
 
         this.updateMovement(keys);
 
         this.updateGravity();
-
     }
 
     updateMovement(keys) {
@@ -177,9 +216,124 @@ class Player extends Sprite {
         this.onGround = false;
     }
 
+    takeDamage() {
+
+        // Already dead
+        if (this.dead) return;
+
+        // Invincible during cooldown
+        if (this.damageCooldown > 0) return;
+
+        // Start cooldown
+        this.damageCooldown = 90;
+
+        // Decrease level
+        this.level--;
+
+        // Death
+        if (this.level <= -1) {
+
+            this.level = -1;
+            this.dead = true;
+
+            console.log("Mario died!");
+
+            return;
+        }
+
+        // Level 2 -> Level 1
+        if (this.level === 1) {
+
+            this.fireAbility = false;
+            this.color = "red";
+        }
+
+        // Level 1 -> Level 0
+        if (this.level === 0) {
+
+            this.fireAbility = false;
+
+            const bottom = this.y + this.height;
+
+            this.height = 50;
+
+            this.y = bottom - this.height;
+
+            this.color = "red";
+        }
+    }
+
 }
 
 class Collision {
+
+    static checkStomp(player, enemy) {
+
+        if (!enemy.active) return false;
+
+        const playerBottom =
+            player.y + player.height;
+
+        const previousBottom =
+            player.previousY + player.height;
+
+        const enemyTop = enemy.y;
+
+        const overlapX =
+            player.x + player.width > enemy.x &&
+            player.x < enemy.x + enemy.width;
+
+        // Player must be falling onto enemy
+        const falling =
+            player.vy > 0;
+
+        // Player must cross enemy's top surface
+        const crossedTop =
+            previousBottom <= enemyTop &&
+            playerBottom >= enemyTop;
+
+        if (overlapX && falling && crossedTop) {
+
+            player.y = enemyTop - player.height;
+
+            player.vy = -8;
+
+            enemy.takeDamage("stomp");
+
+            return true;
+        }
+
+        return false;
+    }
+
+    static checkEnemyCollision(player, enemy) {
+
+        if (!enemy.active) return;
+
+        const overlap =
+            player.x < enemy.x + enemy.width &&
+            player.x + player.width > enemy.x &&
+            player.y < enemy.y + enemy.height &&
+            player.y + player.height > enemy.y;
+
+        if (!overlap) return;
+
+        // Star invincibility
+        if (player.starTimer > 0) {
+
+            enemy.takeDamage("star");
+
+            return;
+        }
+
+        // Check stomp first
+        const stomped = this.checkStomp(player, enemy);
+
+        if (stomped) return;
+
+        // Side collision
+        player.takeDamage();
+    }
 
     static resolvePlayer(player, tiles, worldWidth,game) {
 
@@ -187,6 +341,8 @@ class Collision {
 
         // 1. Resolve vertical collision first
         for (const tile of tiles) {
+
+            if (!tile.solid) continue;
 
             const left = player.x;
             const right = player.x + player.width;
@@ -235,8 +391,15 @@ class Collision {
                 player.vy = 0;
 
                 // Hit question block from below
-                if (tile.type === "?") {
+                if (
+                    tile.type === "?" ||
+                    tile.type === "M" ||
+                    tile.type === "S"
+                ) {
                     tile.hit(game);
+                }
+                else if (tile.type === "B" && player.level >= 1) {
+                    tile.break(game);
                 }
             }
         }
@@ -245,6 +408,8 @@ class Collision {
         // Recalculate overlapY AFTER vertical correction
 
         for (const tile of tiles) {
+
+            if (!tile.solid) continue;
 
             const left = player.x;
             const right = player.x + player.width;
@@ -288,6 +453,7 @@ class Collision {
                 player.x = pRight;
                 player.vx = 0;
             }
+            
         }
 
         // 3. World boundaries
@@ -350,6 +516,7 @@ class TimeRewind {
 
                 type: tile.type,
                 color: tile.color,
+                solid: tile.solid,
 
                 bumpOffset: tile.bumpOffset,
                 bumpFrames: tile.bumpFrames
@@ -359,8 +526,31 @@ class TimeRewind {
             // Coins and item states
             items: this.game.items.map(item => item.getState()),
 
+            fragments: this.game.fragments.map(
+                fragment => fragment.getState()
+            ),
+
+            // Save enemy states
+            enemies: this.game.map.enemies.map(
+                enemy => enemy.getState()
+            ),
+
             // Collected coin count
-            coinCount: this.game.coinCount
+            coinCount: this.game.coinCount,
+
+            level: this.player.level,
+            height: this.player.height,
+            color: this.player.color,
+            fireAbility: this.player.fireAbility,
+            
+            damageCooldown: this.player.damageCooldown,
+            dead: this.player.dead,
+
+            fireballs: this.game.fireballs.map(
+                ball => ball.getState()
+            ),
+
+            starTimer: this.player.starTimer,
         };
 
         this.history.push(snapshot);
@@ -409,18 +599,42 @@ class TimeRewind {
 
             tile.type = saved.type;
             tile.color = saved.color;
+            tile.solid = saved.solid;
 
             tile.bumpOffset = saved.bumpOffset;
             tile.bumpFrames = saved.bumpFrames;
         }
 
-        // Restore coins
-        this.game.items = state.items.map(
-            itemState => Coin.fromState(itemState)
-        );
+        // Restore items
+        this.game.items = state.items
+            .map(itemState => ItemFactory.fromState(itemState))
+            .filter(item => item !== null);
 
         // Restore coin count
         this.game.coinCount = state.coinCount;
+
+        this.game.fragments = state.fragments.map(
+            fragmentState => BrickFragment.fromState(fragmentState)
+        );
+        
+        // Restore enemies
+        this.game.map.enemies = state.enemies.map(
+            enemyState => Goomba.fromState(enemyState)
+        );
+
+        this.player.level = state.level;
+        this.player.height = state.height;
+        this.player.color = state.color;
+        this.player.fireAbility = state.fireAbility;
+
+        this.player.damageCooldown = state.damageCooldown ?? 0;
+        this.player.dead = state.dead ?? false;
+
+        this.game.fireballs = (state.fireballs || []).map(
+            ballState => Fireball.fromState(ballState)
+        );
+
+        this.player.starTimer = state.starTimer ?? 0;
     }
 }
 
@@ -436,10 +650,10 @@ class Game {
             "..............................",
             "..............................",
             "..............................",
-            ".......BBB?...................",
+            ".......BBB?...M.M.S...........",
             "..............................",
             "..............................",
-            "....E........CCC..............",
+            ".............CCC....#...E.#...",
             "##############################"
 
         ];
@@ -448,6 +662,8 @@ class Game {
 
         this.items = [...this.map.coins];
         this.coinCount = 0;
+        this.fragments = [];
+        this.fireballs = [];
 
         this.worldWidth = this.map.cols * 40;
         this.worldHeight = this.map.rows * 40;
@@ -499,6 +715,12 @@ class Game {
             // Ignore repeated keydown events
             if (e.repeat) return;
 
+            // Fireball ability
+            if (e.key.toLowerCase() === "x") {
+
+                this.shootFireball();
+            }
+
             // Jump
             if (e.key === " ") {
 
@@ -525,6 +747,11 @@ class Game {
             return;
         }
 
+        // Stop normal game when Mario is dead
+        if (this.player.dead) {
+            return;
+        }
+
         // Normal game mode
         this.player.update(this.keys);
 
@@ -539,40 +766,159 @@ class Game {
 
         this.map.update();
 
+        // Update enemies
+        for (const enemy of this.map.enemies) {
+
+            enemy.update(this.map.tiles);
+
+            Collision.checkEnemyCollision(
+                this.player,
+                enemy
+            );
+        }
+
         this.updateItems();
+
+        // Update brick fragments
+        for (const fragment of this.fragments) {
+            fragment.update();
+        }
+
+        this.fragments = this.fragments.filter(
+            fragment => fragment.active
+        );
+
+        // Update fireballs
+        for (const ball of this.fireballs) {
+
+            ball.update(this.map.tiles);
+
+            if (!ball.active) continue;
+
+            // Check collision with enemies
+            for (const enemy of this.map.enemies) {
+
+                if (!enemy.active) continue;
+
+                const overlap =
+                    ball.x < enemy.x + enemy.width &&
+                    ball.x + ball.width > enemy.x &&
+                    ball.y < enemy.y + enemy.height &&
+                    ball.y + ball.height > enemy.y;
+
+                if (overlap) {
+
+                    enemy.takeDamage("fireball");
+
+                    ball.active = false;
+
+                    break;
+                }
+            }
+        }
+
+        this.fireballs = this.fireballs.filter(
+            ball => ball.active
+        );
 
         // Save complete game state
         this.rewind.record();
+    }
+
+    shootFireball() {
+
+        if (!this.player.fireAbility) return;
+
+        const direction = this.player.direction;
+
+        const x = direction === 1
+            ? this.player.x + this.player.width
+            : this.player.x - 16;
+
+        const y =
+            this.player.y + this.player.height * 0.45;
+
+        this.fireballs.push(
+            new Fireball(x, y, direction)
+        );
     }
 
     updateItems() {
 
         for (let i = this.items.length - 1; i >= 0; i--) {
 
-            const coin = this.items[i];
+            const item = this.items[i];
 
-            coin.update();
+            // Update item
+            if (item instanceof Mushroom) {
+
+                item.update(
+                    this.map.tiles,
+                    this.worldWidth
+                );
+
+            } else if (item instanceof Star) {
+
+                item.update(this.map.tiles);
+
+            } else {
+
+                item.update();
+            }
 
             // Collision with player
             const overlap =
-                this.player.x < coin.x + coin.width &&
-                this.player.x + this.player.width > coin.x &&
-                this.player.y < coin.y + coin.height &&
-                this.player.y + this.player.height > coin.y;
+                this.player.x < item.x + item.width &&
+                this.player.x + this.player.width > item.x &&
+                this.player.y < item.y + item.height &&
+                this.player.y + this.player.height > item.y;
 
-            if (overlap && coin.active) {
+            if (overlap && item.active) {
 
-                coin.active = false;
+                if (item instanceof Mushroom) {
 
-                this.coinCount++;
+                        // Mario level cap = 2
+                        if (this.player.level < 2) {
 
+                        // Save Mario's feet position
+                        const bottom =
+                            this.player.y + this.player.height;
+
+                        // Upgrade level
+                        this.player.level += 1;
+
+                        // Increase Mario's height by one tile
+                        this.player.height = 90;
+
+                        // Keep feet at the same position
+                        this.player.y =
+                            bottom - this.player.height;
+
+                    }
+
+                } else if (item instanceof Coin) {
+
+                    this.coinCount++;
+
+                } else if (item instanceof Flower) {
+
+                    this.player.fireAbility = true;
+
+                    // Fire Mario becomes white
+                    this.player.color = "white";
+                }
+
+                else if (item instanceof Star) {
+
+                    this.player.starTimer = 600;
+                }
+
+                item.active = false;
             }
 
-            // Remove inactive coin
-            if (!coin.active) {
+            if (!item.active) {
 
                 this.items.splice(i, 1);
-
             }
         }
     }
@@ -600,9 +946,23 @@ class Game {
         // Draw map
         this.map.draw(ctx, this.camera);
 
+        // Draw flying brick fragments
+        for (const fragment of this.fragments) {
+            fragment.draw(ctx, this.camera);
+        }
+
         // Draw coins
         for (const coin of this.items) {
             coin.draw(ctx, this.camera);
+        }
+
+        for (const ball of this.fireballs) {
+            ball.draw(ctx, this.camera);
+        }
+
+        // Draw enemies
+        for (const enemy of this.map.enemies) {
+            enemy.draw(ctx, this.camera);
         }
 
         // Draw player
@@ -797,7 +1157,9 @@ class Coin extends Sprite {
             gravity: this.gravity,
             life: this.life,
 
-            active: this.active
+            active: this.active,
+
+            type: "coin"
         };
     }
     static fromState(state) {
@@ -836,7 +1198,9 @@ class Tile extends Sprite {
             "#": "#478B48",
             "B": "#A66A3F",
             "?": "#E5B52F",
-            "U": "#777777"
+            "U": "#777777",
+            "M": "#E5B52F",
+            "S": "#E5B52F"
         };
 
         super(x, y, 40, 40, colors[type]);
@@ -852,23 +1216,94 @@ class Tile extends Sprite {
 
     hit(game) {
 
-        if (this.type !== "?") return;
+        if (
+            this.type !== "?" &&
+            this.type !== "M" &&
+            this.type !== "S"
+        ) return;
 
         // Become used block
+        let rewardType = "coin";
+
+        if (this.type === "M") {
+
+            if (game.player.level === 0) {
+                rewardType = "mushroom";
+            } else {
+                rewardType = "flower";
+            }
+        }  else if (this.type === "S") {
+
+            rewardType = "star";
+        }
+
         this.type = "U";
         this.color = "#777777";
 
         // Bump animation
         this.bumpFrames = this.maxBumpFrames;
 
-        // Spawn coin
-        game.items.push(
-            new Coin(
+        // Create reward
+        if (rewardType === "coin") {
+
+            const coin = new Coin(
                 this.x + 8,
                 this.y - 30,
                 "popped"
-            )
-        );
+            );
+
+            game.items.push(coin);
+
+            // Count immediately
+            game.coinCount++;
+
+        } else {
+
+            const item = ItemFactory.create(
+                rewardType,
+                this.x + 4,
+                this.y - 32
+            );
+
+            if (item) {
+                game.items.push(item);
+            }
+        }
+    }
+
+    break(game) {
+
+        if (this.type !== "B" || !this.solid) return;
+
+        // Brick disappears
+        this.solid = false;
+
+        // Create four flying fragments
+        const size = 18;
+
+        const positions = [
+            [this.x, this.y],
+            [this.x + 22, this.y],
+            [this.x, this.y + 22],
+            [this.x + 22, this.y + 22]
+        ];
+
+        const velocities = [
+            [-3, -6],
+            [3, -8],
+            [-4, -3],
+            [4, -5]
+        ];
+
+        for (let i = 0; i < 4; i++) {
+
+            const [x, y] = positions[i];
+            const [vx, vy] = velocities[i];
+
+            game.fragments.push(
+                new BrickFragment(x, y, size, vx, vy, this.color)
+            );
+        }
     }
 
     update() {
@@ -891,6 +1326,8 @@ class Tile extends Sprite {
 
     draw(ctx, camera) {
 
+        if (!this.solid) return;
+
         ctx.fillStyle = this.color;
 
         ctx.fillRect(
@@ -901,7 +1338,7 @@ class Tile extends Sprite {
         );
 
         // Draw question mark
-        if (this.type === "?") {
+        if (this.type === "?" || this.type === "S") {
 
             ctx.fillStyle = "white";
             ctx.font = "bold 28px Arial";
@@ -934,6 +1371,7 @@ class TileMap {
 
         this.tiles = [];
         this.coins = [];
+        this.enemies = [];
 
         this.generate();
     }
@@ -948,12 +1386,22 @@ class TileMap {
 
                 const type = this.grid[row][col];
 
-                if (type === "." || type === "E" || type === "P") {
+                if (type === "." || type === "P") {
                     continue;
                 }
 
                 const x = col * this.tileSize;
                 const y = row * this.tileSize;
+
+                // Generate Goomba
+                if (type === "E") {
+
+                    this.enemies.push(
+                        new Goomba(x, y)
+                    );
+
+                    continue;
+                }
 
                 if (type === "C") {
 
@@ -1008,6 +1456,97 @@ class TileMap {
     }
 }
 
+class BrickFragment extends Sprite {
+
+    constructor(x, y, size, vx, vy, color) {
+
+        super(x, y, size, size, color);
+
+        this.vx = vx;
+        this.vy = vy;
+
+        this.gravity = 0.35;
+        this.life = 60;
+        this.active = true;
+    }
+
+    update() {
+
+        if (!this.active) return;
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        this.vy += this.gravity;
+
+        this.life--;
+
+        if (this.life <= 0) {
+            this.active = false;
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        ctx.fillStyle = this.color;
+
+        ctx.fillRect(
+            this.x - camera.x,
+            this.y - camera.y,
+            this.width,
+            this.height
+        );
+
+        // Small highlight
+        ctx.fillStyle = "#D49A6A";
+
+        ctx.fillRect(
+            this.x - camera.x + 3,
+            this.y - camera.y + 3,
+            5,
+            5
+        );
+    }
+
+    getState() {
+
+        return {
+            x: this.x,
+            y: this.y,
+            width: this.width,
+            height: this.height,
+            color: this.color,
+            vx: this.vx,
+            vy: this.vy,
+            gravity: this.gravity,
+            life: this.life,
+            active: this.active
+        };
+    }
+
+    static fromState(state) {
+
+        const fragment = new BrickFragment(
+            state.x,
+            state.y,
+            state.width,
+            state.vx,
+            state.vy,
+            state.color
+        );
+
+        fragment.height = state.height;
+        fragment.vy = state.vy;
+        fragment.gravity = state.gravity;
+        fragment.life = state.life;
+        fragment.active = state.active;
+
+        return fragment;
+    }
+}
+
 class BlockReward {
 
     static rewards = {
@@ -1053,6 +1592,27 @@ class ItemFactory {
 
         }
 
+    }
+
+    static fromState(state) {
+
+        switch (state.type) {
+
+            case "coin":
+                return Coin.fromState(state);
+
+            case "mushroom":
+                return Mushroom.fromState(state);
+
+            case "flower":
+                return Flower.fromState(state);
+
+            case "star":
+                return Star.fromState(state);
+            
+            default:
+                return null;
+        }
     }
 
 }
@@ -1121,6 +1681,805 @@ class Item extends Sprite {
 
     }
 
+}
+
+class Mushroom extends Item {
+
+    constructor(x, y) {
+
+        super(x, y, 32, 32, "#E53935");
+
+        this.type = "mushroom";
+
+        this.vx = 2;
+        this.vy = -3;
+
+        this.gravity = 0.5;
+
+        this.previousX = x;
+        this.previousY = y;
+
+        this.onGround = false;
+    }
+
+    update(tiles, worldWidth) {
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // Horizontal movement
+        this.x += this.vx;
+
+        // Check horizontal collision
+        for (const tile of tiles) {
+
+            const overlapY =
+                this.y < tile.y + tile.height &&
+                this.y + this.height > tile.y;
+
+            const overlapX =
+                this.x < tile.x + tile.width &&
+                this.x + this.width > tile.x;
+
+            if (!overlapX || !overlapY) continue;
+
+            if (this.vx > 0 && this.previousX + this.width <= tile.x) {
+
+                this.x = tile.x - this.width;
+                this.vx *= -1;
+
+            } else if (this.vx < 0 && this.previousX >= tile.x + tile.width) {
+
+                this.x = tile.x + tile.width;
+                this.vx *= -1;
+            }
+        }
+
+        // World boundary
+        if (this.x < 0) {
+            this.x = 0;
+            this.vx *= -1;
+        }
+
+        if (this.x + this.width > worldWidth) {
+            this.x = worldWidth - this.width;
+            this.vx *= -1;
+        }
+
+        // Vertical movement
+        this.vy += this.gravity;
+        this.y += this.vy;
+
+        this.onGround = false;
+
+        for (const tile of tiles) {
+
+            const overlapX =
+                this.x + this.width > tile.x &&
+                this.x < tile.x + tile.width;
+
+            if (!overlapX) continue;
+
+            // Landing on tile
+            if (
+                this.previousY + this.height <= tile.y &&
+                this.y + this.height >= tile.y &&
+                this.vy >= 0
+            ) {
+
+                this.y = tile.y - this.height;
+                this.vy = 0;
+                this.onGround = true;
+            }
+
+            // Hit ceiling
+            else if (
+                this.previousY >= tile.y + tile.height &&
+                this.y <= tile.y + tile.height &&
+                this.vy < 0
+            ) {
+
+                this.y = tile.y + tile.height;
+                this.vy = 0;
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const x = this.x - camera.x;
+        const y = this.y - camera.y;
+
+        // Mushroom cap
+        ctx.fillStyle = "#E53935";
+
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 14, 16, Math.PI, 0);
+        ctx.fill();
+
+        // White spots
+        ctx.fillStyle = "white";
+
+        ctx.beginPath();
+        ctx.arc(x + 9, y + 10, 4, 0, Math.PI * 2);
+        ctx.arc(x + 23, y + 10, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stem
+        ctx.fillStyle = "#FFE0B2";
+        ctx.fillRect(x + 7, y + 14, 18, 18);
+    }
+
+    getState() {
+
+        return {
+            type: "mushroom",
+
+            x: this.x,
+            y: this.y,
+
+            vx: this.vx,
+            vy: this.vy,
+
+            previousX: this.previousX,
+            previousY: this.previousY,
+
+            gravity: this.gravity,
+            onGround: this.onGround,
+
+            active: this.active
+        };
+    }
+
+    static fromState(state) {
+
+        const mushroom = new Mushroom(state.x, state.y);
+
+        mushroom.vx = state.vx;
+        mushroom.vy = state.vy;
+
+        mushroom.previousX = state.previousX;
+        mushroom.previousY = state.previousY;
+
+        mushroom.gravity = state.gravity;
+        mushroom.onGround = state.onGround;
+
+        mushroom.active = state.active;
+
+        return mushroom;
+    }
+}
+
+class Flower extends Item {
+
+    constructor(x, y) {
+
+        super(x, y, 32, 32, "white");
+
+        this.type = "flower";
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const x = this.x - camera.x;
+        const y = this.y - camera.y;
+
+        // Petals
+        ctx.fillStyle = "#FF3333";
+
+        ctx.beginPath();
+
+        ctx.arc(x + 16, y + 7, 7, 0, Math.PI * 2);
+        ctx.arc(x + 25, y + 16, 7, 0, Math.PI * 2);
+        ctx.arc(x + 16, y + 25, 7, 0, Math.PI * 2);
+        ctx.arc(x + 7, y + 16, 7, 0, Math.PI * 2);
+
+        ctx.fill();
+
+        // Center
+        ctx.fillStyle = "#FFD700";
+
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 16, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stem
+        ctx.fillStyle = "#228B22";
+        ctx.fillRect(x + 13, y + 25, 6, 7);
+    }
+
+    getState() {
+
+        return {
+            type: "flower",
+            x: this.x,
+            y: this.y,
+            active: this.active
+        };
+    }
+
+    static fromState(state) {
+
+        const flower = new Flower(state.x, state.y);
+
+        flower.active = state.active;
+
+        return flower;
+    }
+}
+
+class Star extends Item {
+
+    constructor(x, y) {
+
+        super(x, y, 30, 30, "#FFD700");
+
+        this.type = "star";
+
+        this.vx = 2.5;
+        this.vy = -7;
+
+        this.gravity = 0.4;
+
+        this.previousX = x;
+        this.previousY = y;
+    }
+
+    update(tiles) {
+
+        if (!this.active) return;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // Horizontal movement
+        this.x += this.vx;
+
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapY =
+                this.y < tile.y + tile.height &&
+                this.y + this.height > tile.y;
+
+            const overlapX =
+                this.x < tile.x + tile.width &&
+                this.x + this.width > tile.x;
+
+            if (!overlapX || !overlapY) continue;
+
+            if (
+                this.vx > 0 &&
+                this.previousX + this.width <= tile.x
+            ) {
+
+                this.x = tile.x - this.width;
+                this.vx *= -1;
+
+            } else if (
+                this.vx < 0 &&
+                this.previousX >= tile.x + tile.width
+            ) {
+
+                this.x = tile.x + tile.width;
+                this.vx *= -1;
+            }
+        }
+
+        // Vertical movement
+        this.vy += this.gravity;
+        this.y += this.vy;
+
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapX =
+                this.x + this.width > tile.x &&
+                this.x < tile.x + tile.width;
+
+            if (!overlapX) continue;
+
+            // Bounce on ground
+            if (
+                this.previousY + this.height <= tile.y &&
+                this.y + this.height >= tile.y &&
+                this.vy > 0
+            ) {
+
+                this.y = tile.y - this.height;
+                this.vy = -7;
+            }
+
+            // Hit ceiling
+            else if (
+                this.previousY >= tile.y + tile.height &&
+                this.y <= tile.y + tile.height &&
+                this.vy < 0
+            ) {
+
+                this.y = tile.y + tile.height;
+                this.vy = 0;
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const cx = this.x - camera.x + this.width / 2;
+        const cy = this.y - camera.y + this.height / 2;
+
+        ctx.fillStyle = "#FFD700";
+
+        ctx.beginPath();
+
+        for (let i = 0; i < 10; i++) {
+
+            const angle =
+                -Math.PI / 2 + i * Math.PI / 5;
+
+            const radius = i % 2 === 0 ? 15 : 7;
+
+            const x = cx + Math.cos(angle) * radius;
+            const y = cy + Math.sin(angle) * radius;
+
+            if (i === 0) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
+            }
+        }
+
+        ctx.closePath();
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = "black";
+
+        ctx.fillRect(cx - 7, cy - 3, 3, 5);
+        ctx.fillRect(cx + 4, cy - 3, 3, 5);
+    }
+
+    getState() {
+
+        return {
+            type: "star",
+
+            x: this.x,
+            y: this.y,
+
+            vx: this.vx,
+            vy: this.vy,
+
+            previousX: this.previousX,
+            previousY: this.previousY,
+
+            gravity: this.gravity,
+            active: this.active
+        };
+    }
+
+    static fromState(state) {
+
+        const star = new Star(state.x, state.y);
+
+        star.vx = state.vx;
+        star.vy = state.vy;
+
+        star.previousX = state.previousX;
+        star.previousY = state.previousY;
+
+        star.gravity = state.gravity;
+        star.active = state.active;
+
+        return star;
+    }
+}
+
+class Fireball extends Item {
+
+    constructor(x, y, direction) {
+
+        super(x, y, 16, 16, "#FF6600");
+
+        this.type = "fireball";
+
+        this.vx = direction * 8;
+        this.vy = -2;
+
+        this.gravity = 0.25;
+        this.life = 90;
+    }
+
+    update(tiles) {
+
+        if (!this.active) return;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // 1. Horizontal movement
+        this.x += this.vx;
+
+        // Wall collision
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapY =
+                this.y < tile.y + tile.height &&
+                this.y + this.height > tile.y;
+
+            const overlapX =
+                this.x < tile.x + tile.width &&
+                this.x + this.width > tile.x;
+
+            if (!overlapX || !overlapY) continue;
+
+            // Hit wall from left
+            if (
+                this.vx > 0 &&
+                this.previousX + this.width <= tile.x
+            ) {
+
+                this.x = tile.x - this.width;
+                this.vx *= -1;
+
+            }
+
+            // Hit wall from right
+            else if (
+                this.vx < 0 &&
+                this.previousX >= tile.x + tile.width
+            ) {
+
+                this.x = tile.x + tile.width;
+                this.vx *= -1;
+            }
+        }
+
+        // 2. Vertical movement
+        this.vy += this.gravity;
+        this.y += this.vy;
+
+        // Ground and ceiling collision
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapX =
+                this.x + this.width > tile.x &&
+                this.x < tile.x + tile.width;
+
+            const overlapY =
+                this.y + this.height > tile.y &&
+                this.y < tile.y + tile.height;
+
+            if (!overlapX || !overlapY) continue;
+
+            // Landing on ground
+            if (
+                this.previousY + this.height <= tile.y &&
+                this.vy > 0
+            ) {
+
+                this.y = tile.y - this.height;
+                this.vy = -5;
+            }
+
+            // Hitting ceiling
+            else if (
+                this.previousY >= tile.y + tile.height &&
+                this.vy < 0
+            ) {
+
+                this.y = tile.y + tile.height;
+                this.vy = 0;
+            }
+        }
+
+        // 3. Lifetime
+        this.life--;
+
+        if (this.life <= 0) {
+            this.active = false;
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        ctx.fillStyle = "#FF6600";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            this.x - camera.x + 8,
+            this.y - camera.y + 8,
+            8,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        ctx.fillStyle = "#FFD700";
+
+        ctx.beginPath();
+
+        ctx.arc(
+            this.x - camera.x + 8,
+            this.y - camera.y + 8,
+            4,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+    getState() {
+
+        return {
+            type: "fireball",
+            x: this.x,
+            y: this.y,
+            vx: this.vx,
+            vy: this.vy,
+            gravity: this.gravity,
+            life: this.life,
+            active: this.active,
+            previousX: this.previousX,
+            previousY: this.previousY,
+        };
+    }
+
+    static fromState(state) {
+
+        const direction = state.vx >= 0 ? 1 : -1;
+
+        const ball = new Fireball(
+            state.x,
+            state.y,
+            direction
+        );
+
+        ball.vx = state.vx;
+        ball.vy = state.vy;
+        ball.gravity = state.gravity;
+        ball.life = state.life;
+        ball.active = state.active;
+        ball.previousX = state.previousX;
+        ball.previousY = state.previousY;
+
+        return ball;
+    }
+}
+
+class Enemy extends Sprite {
+
+    constructor(x, y, width, height, color) {
+
+        super(x, y, width, height, color);
+
+        this.active = true;
+        this.defeated = false;
+    }
+
+    takeDamage(source) {
+
+        if (this.defeated) return;
+
+        // Decide whether this attack can defeat the enemy
+        if (!this.canBeDefeatedBy(source)) return;
+
+        this.defeat(source);
+    }
+
+    canBeDefeatedBy(source) {
+        return true;
+    }
+
+    defeat(source) {
+
+        if (this.defeated) return;
+
+        this.defeated = true;
+        this.active = false;
+    }
+}
+
+class Goomba extends Enemy {
+
+    constructor(x, y) {
+
+        super(x, y + 8, 32, 32, "#8B4513");
+
+        this.type = "goomba";
+
+        this.vx = -1.2;
+        this.vy = 0;
+
+        this.gravity = 0.5;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        this.onGround = false;
+    }
+
+    canBeDefeatedBy(source) {
+
+        return (
+            source === "stomp" ||
+            source === "fireball" ||
+            source === "star"
+        );
+    }
+
+    defeat(source) {
+
+        if (this.defeated) return;
+
+        if (source === "stomp") {
+
+            this.defeated = true;
+            this.active = false;
+
+            return;
+        }
+
+        super.defeat(source);
+    }
+
+    update(tiles) {
+
+        if (!this.active) return;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // Horizontal movement
+        this.x += this.vx;
+
+        // Wall collision
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapY =
+                this.y < tile.y + tile.height &&
+                this.y + this.height > tile.y;
+
+            const overlapX =
+                this.x < tile.x + tile.width &&
+                this.x + this.width > tile.x;
+
+            if (!overlapX || !overlapY) continue;
+
+            if (this.vx > 0) {
+                this.x = tile.x - this.width;
+            } else {
+                this.x = tile.x + tile.width;
+            }
+
+            this.vx *= -1;
+        }
+
+        // Vertical movement
+        this.vy += this.gravity;
+        this.y += this.vy;
+
+        this.onGround = false;
+
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapX =
+                this.x + this.width > tile.x &&
+                this.x < tile.x + tile.width;
+
+            if (!overlapX) continue;
+
+            if (
+                this.previousY + this.height <= tile.y &&
+                this.y + this.height >= tile.y &&
+                this.vy >= 0
+            ) {
+
+                this.y = tile.y - this.height;
+                this.vy = 0;
+                this.onGround = true;
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const x = this.x - camera.x;
+        const y = this.y - camera.y;
+
+        // Body
+        ctx.fillStyle = "#8B4513";
+        ctx.fillRect(x, y + 8, 32, 24);
+
+        // Head
+        ctx.fillStyle = "#A0522D";
+
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 12, 16, Math.PI, 0);
+        ctx.fill();
+
+        // Eyes
+        ctx.fillStyle = "white";
+
+        ctx.fillRect(x + 7, y + 8, 7, 8);
+        ctx.fillRect(x + 19, y + 8, 7, 8);
+
+        ctx.fillStyle = "black";
+
+        ctx.fillRect(x + 10, y + 11, 3, 4);
+        ctx.fillRect(x + 21, y + 11, 3, 4);
+
+        // Feet
+        ctx.fillStyle = "#3E2723";
+
+        ctx.fillRect(x + 2, y + 27, 12, 5);
+        ctx.fillRect(x + 18, y + 27, 12, 5);
+    }
+
+    getState() {
+
+        return {
+            type: "goomba",
+
+            x: this.x,
+            y: this.y,
+
+            vx: this.vx,
+            vy: this.vy,
+
+            previousX: this.previousX,
+            previousY: this.previousY,
+
+            onGround: this.onGround,
+
+            active: this.active,
+            defeated: this.defeated
+        };
+    }
+
+    static fromState(state) {
+
+        const goomba = new Goomba(state.x, state.y - 8);
+
+        goomba.x = state.x;
+        goomba.y = state.y;
+
+        goomba.vx = state.vx;
+        goomba.vy = state.vy;
+
+        goomba.previousX = state.previousX;
+        goomba.previousY = state.previousY;
+
+        goomba.onGround = state.onGround;
+
+        goomba.active = state.active;
+        goomba.defeated = state.defeated;
+
+        return goomba;
+    }
 }
 
 const canvas = document.querySelector("#game");

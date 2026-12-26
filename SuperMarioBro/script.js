@@ -169,8 +169,8 @@ class Player extends Sprite {
 
         // Calculate initial velocity for the target height
         this.jumpPower =
-            Math.sqrt(2 * this.gravity * jumpHeight)
-            + this.gravity / 2;
+            (Math.sqrt(2 * this.gravity * jumpHeight)
+            + this.gravity / 2)+0.5;
 
         this.vy = -this.jumpPower;
 
@@ -181,7 +181,7 @@ class Player extends Sprite {
 
 class Collision {
 
-    static resolvePlayer(player, tiles, worldWidth) {
+    static resolvePlayer(player, tiles, worldWidth,game) {
 
         player.onGround = false;
 
@@ -236,7 +236,7 @@ class Collision {
 
                 // Hit question block from below
                 if (tile.type === "?") {
-                    tile.hit();
+                    tile.hit(game);
                 }
             }
         }
@@ -308,11 +308,12 @@ class Collision {
 
 class TimeRewind {
 
-    constructor(player, camera, map) {
+    constructor(player, camera, map, game) {
 
         this.player = player;
         this.camera = camera;
         this.map = map;
+        this.game = game;
 
         this.history = [];
         this.maxHistory = 600;
@@ -353,7 +354,13 @@ class TimeRewind {
                 bumpOffset: tile.bumpOffset,
                 bumpFrames: tile.bumpFrames
 
-            }))
+            })),
+
+            // Coins and item states
+            items: this.game.items.map(item => item.getState()),
+
+            // Collected coin count
+            coinCount: this.game.coinCount
         };
 
         this.history.push(snapshot);
@@ -406,6 +413,14 @@ class TimeRewind {
             tile.bumpOffset = saved.bumpOffset;
             tile.bumpFrames = saved.bumpFrames;
         }
+
+        // Restore coins
+        this.game.items = state.items.map(
+            itemState => Coin.fromState(itemState)
+        );
+
+        // Restore coin count
+        this.game.coinCount = state.coinCount;
     }
 }
 
@@ -424,12 +439,15 @@ class Game {
             ".......BBB?...................",
             "..............................",
             "..............................",
-            "....E.........................",
+            "....E........CCC..............",
             "##############################"
 
         ];
 
         this.map = new TileMap(level, 40);
+
+        this.items = [...this.map.coins];
+        this.coinCount = 0;
 
         this.worldWidth = this.map.cols * 40;
         this.worldHeight = this.map.rows * 40;
@@ -454,7 +472,8 @@ class Game {
         this.rewind = new TimeRewind(
             this.player,
             this.camera,
-            this.map
+            this.map,
+            this
         );
 
         this.rewind.record();
@@ -512,15 +531,50 @@ class Game {
         Collision.resolvePlayer(
             this.player,
             this.map.tiles,
-            this.worldWidth
+            this.worldWidth,
+            this
         );
 
         this.camera.update(this.player);
 
         this.map.update();
 
+        this.updateItems();
+
         // Save complete game state
         this.rewind.record();
+    }
+
+    updateItems() {
+
+        for (let i = this.items.length - 1; i >= 0; i--) {
+
+            const coin = this.items[i];
+
+            coin.update();
+
+            // Collision with player
+            const overlap =
+                this.player.x < coin.x + coin.width &&
+                this.player.x + this.player.width > coin.x &&
+                this.player.y < coin.y + coin.height &&
+                this.player.y + this.player.height > coin.y;
+
+            if (overlap && coin.active) {
+
+                coin.active = false;
+
+                this.coinCount++;
+
+            }
+
+            // Remove inactive coin
+            if (!coin.active) {
+
+                this.items.splice(i, 1);
+
+            }
+        }
     }
 
     draw() {
@@ -545,6 +599,11 @@ class Game {
 
         // Draw map
         this.map.draw(ctx, this.camera);
+
+        // Draw coins
+        for (const coin of this.items) {
+            coin.draw(ctx, this.camera);
+        }
 
         // Draw player
         this.player.draw(ctx, this.camera);
@@ -624,6 +683,151 @@ class Game {
     }
 }
 
+class Coin extends Sprite {
+
+    constructor(x, y, mode = "floating") {
+
+        super(x, y, 24, 30, "#FFD700");
+
+        this.mode = mode;
+
+        this.baseY = y;
+
+        this.frame = 0;
+
+        // Popped coin physics
+        this.vy = mode === "popped" ? -7 : 0;
+        this.gravity = 0.35;
+
+        this.life = 50;
+
+        this.active = true;
+    }
+
+    update() {
+
+        if (!this.active) return;
+
+        this.frame++;
+
+        // Floating coin
+        if (this.mode === "floating") {
+
+            this.y =
+                this.baseY + Math.sin(this.frame * 0.08) * 4;
+
+        }
+
+        // Coin launched from block
+        else if (this.mode === "popped") {
+
+            this.vy += this.gravity;
+
+            this.y += this.vy;
+
+            this.life--;
+
+            if (this.life <= 0) {
+                this.active = false;
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const screenX = this.x - camera.x;
+        const screenY = this.y - camera.y;
+
+        // Coin body
+        ctx.fillStyle = "#FFD700";
+
+        ctx.beginPath();
+
+        ctx.ellipse(
+            screenX + 12,
+            screenY + 15,
+            10,
+            14,
+            0,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+
+        // Inner highlight
+        ctx.strokeStyle = "#FFF2A0";
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+
+        ctx.ellipse(
+            screenX + 12,
+            screenY + 15,
+            5,
+            9,
+            0,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.stroke();
+    }
+
+    getState() {
+
+        return {
+            x: this.x,
+            y: this.y,
+
+            width: this.width,
+            height: this.height,
+            color: this.color,
+
+            mode: this.mode,
+            baseY: this.baseY,
+
+            frame: this.frame,
+
+            vx: this.vx,
+            vy: this.vy,
+
+            gravity: this.gravity,
+            life: this.life,
+
+            active: this.active
+        };
+    }
+    static fromState(state) {
+
+        const coin = new Coin(
+            state.x,
+            state.y,
+            state.mode
+        );
+
+        coin.width = state.width;
+        coin.height = state.height;
+        coin.color = state.color;
+
+        coin.baseY = state.baseY;
+
+        coin.frame = state.frame;
+
+        coin.vx = state.vx;
+        coin.vy = state.vy;
+
+        coin.gravity = state.gravity;
+        coin.life = state.life;
+
+        coin.active = state.active;
+
+        return coin;
+    }
+}
+
 class Tile extends Sprite {
 
     constructor(x, y, type) {
@@ -646,17 +850,25 @@ class Tile extends Sprite {
         this.maxBumpFrames = 12;
     }
 
-    hit() {
+    hit(game) {
 
-        // Only unused question blocks can be activated
         if (this.type !== "?") return;
 
-        // Become a used block
+        // Become used block
         this.type = "U";
         this.color = "#777777";
 
-        // Start bump animation
+        // Bump animation
         this.bumpFrames = this.maxBumpFrames;
+
+        // Spawn coin
+        game.items.push(
+            new Coin(
+                this.x + 8,
+                this.y - 30,
+                "popped"
+            )
+        );
     }
 
     update() {
@@ -721,6 +933,7 @@ class TileMap {
         );
 
         this.tiles = [];
+        this.coins = [];
 
         this.generate();
     }
@@ -741,6 +954,15 @@ class TileMap {
 
                 const x = col * this.tileSize;
                 const y = row * this.tileSize;
+
+                if (type === "C") {
+
+                    this.coins.push(
+                        new Coin(x + 8, y + 5, "floating")
+                    );
+
+                    continue;
+                }
 
                 this.tiles.push(
                     new Tile(x, y, type)
@@ -784,6 +1006,121 @@ class TileMap {
 
         return this.grid[row][col];
     }
+}
+
+class BlockReward {
+
+    static rewards = {
+
+        "?": "coin",
+        "M": "mushroom",
+        "S": "star",
+        "V": "vine"
+
+    };
+
+    static getReward(blockType) {
+
+        return this.rewards[blockType] || null;
+
+    }
+
+}
+
+class ItemFactory {
+
+    static create(type, x, y) {
+
+        switch (type) {
+
+            case "coin":
+                return new Coin(x, y);
+
+            case "mushroom":
+                return new Mushroom(x, y);
+
+            case "flower":
+                return new Flower(x, y);
+
+            case "star":
+                return new Star(x, y);
+
+            case "vine":
+                return new Vine(x, y);
+
+            default:
+                return null;
+
+        }
+
+    }
+
+}
+
+class Block extends Tile {
+
+    constructor(x, y, type) {
+
+        super(x, y, type);
+
+        this.used = false;
+
+        this.rewardType =
+            BlockReward.getReward(type);
+
+    }
+
+    hit(game) {
+
+        if (this.used) return;
+
+        if (!this.rewardType) return;
+
+        this.used = true;
+
+        this.type = "U";
+        this.color = "#777777";
+
+        // Create reward
+        const item = ItemFactory.create(
+            this.rewardType,
+            this.x,
+            this.y - 40
+        );
+
+        if (item) {
+
+            game.items.push(item);
+
+        }
+
+        // Start bump animation
+        this.bumpFrames = this.maxBumpFrames;
+
+    }
+
+}
+
+class Item extends Sprite {
+
+    constructor(x, y, width, height, color) {
+
+        super(x, y, width, height, color);
+
+        this.vx = 0;
+        this.vy = 0;
+
+        this.active = true;
+
+    }
+
+    update() {
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+    }
+
 }
 
 const canvas = document.querySelector("#game");

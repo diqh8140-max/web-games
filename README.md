@@ -1,7 +1,7 @@
 # Qihua Games
 
 Welcome to my game collection!
-Every game has AI mode and retrack system
+Every game has AI mode and rewind system
 
 ## Play Games
 

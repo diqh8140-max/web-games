@@ -160,61 +160,57 @@ class Player extends Sprite {
 
     }
 
-    jump() {
+    jump(sprinting = false) {
 
         if (!this.onGround) return;
+
+        // Target jump height in pixels
+        const jumpHeight = sprinting ? 5 * 40 : 4 * 40;
+
+        // Calculate initial velocity for the target height
+        this.jumpPower =
+            Math.sqrt(2 * this.gravity * jumpHeight)
+            + this.gravity / 2;
 
         this.vy = -this.jumpPower;
 
         this.onGround = false;
-
     }
 
 }
 
 class Collision {
 
-    static resolvePlayer(player, platforms, worldWidth) {
+    static resolvePlayer(player, tiles, worldWidth) {
 
-        // Reset ground state
         player.onGround = false;
 
-        for (const platform of platforms) {
+        // 1. Resolve vertical collision first
+        for (const tile of tiles) {
 
-            // Current player boundaries
             const left = player.x;
             const right = player.x + player.width;
 
             const top = player.y;
             const bottom = player.y + player.height;
 
-            // Previous player boundaries
-            const previousLeft = player.previousX;
-            const previousRight =
-                player.previousX + player.width;
-
             const previousTop = player.previousY;
             const previousBottom =
                 player.previousY + player.height;
 
-            // Platform boundaries
-            const pLeft = platform.x;
-            const pRight = platform.x + platform.width;
+            const pLeft = tile.x;
+            const pRight = tile.x + tile.width;
 
-            const pTop = platform.y;
-            const pBottom = platform.y + platform.height;
+            const pTop = tile.y;
+            const pBottom = tile.y + tile.height;
 
-            // Horizontal overlap
             const overlapX =
                 right > pLeft && left < pRight;
 
-            // Vertical overlap
-            const overlapY =
-                bottom > pTop && top < pBottom;
+            if (!overlapX) continue;
 
-            // Landing on platform
+            // Landing
             if (
-                overlapX &&
                 previousBottom <= pTop &&
                 bottom >= pTop &&
                 player.vy >= 0
@@ -227,9 +223,8 @@ class Collision {
                 player.onGround = true;
             }
 
-            // Hitting platform from below
-            else if (
-                overlapX &&
+            // Hitting ceiling
+           else if (
                 previousTop >= pBottom &&
                 top <= pBottom &&
                 player.vy < 0
@@ -238,36 +233,65 @@ class Collision {
                 player.y = pBottom;
 
                 player.vy = 0;
-            }
 
-            // Hitting platform from left
+                // Hit question block from below
+                if (tile.type === "?") {
+                    tile.hit();
+                }
+            }
+        }
+
+        // 2. Resolve horizontal collision
+        // Recalculate overlapY AFTER vertical correction
+
+        for (const tile of tiles) {
+
+            const left = player.x;
+            const right = player.x + player.width;
+
+            const top = player.y;
+            const bottom = player.y + player.height;
+
+            const previousLeft = player.previousX;
+            const previousRight =
+                player.previousX + player.width;
+
+            const pLeft = tile.x;
+            const pRight = tile.x + tile.width;
+
+            const pTop = tile.y;
+            const pBottom = tile.y + tile.height;
+
+            const overlapY =
+                bottom > pTop && top < pBottom;
+
+            if (!overlapY) continue;
+
+            // Hit wall from left
             if (
-                overlapY &&
                 previousRight <= pLeft &&
                 right >= pLeft &&
                 player.vx > 0
             ) {
 
                 player.x = pLeft - player.width;
-
                 player.vx = 0;
             }
 
-            // Hitting platform from right
+            // Hit wall from right
             else if (
-                overlapY &&
                 previousLeft >= pRight &&
                 left <= pRight &&
                 player.vx < 0
             ) {
 
                 player.x = pRight;
-
                 player.vx = 0;
             }
         }
 
-        // World boundaries
+        // 3. World boundaries
+
         if (player.x < 0) {
 
             player.x = 0;
@@ -284,29 +308,52 @@ class Collision {
 
 class TimeRewind {
 
-    constructor(player, camera) {
+    constructor(player, camera, map) {
 
         this.player = player;
         this.camera = camera;
+        this.map = map;
 
         this.history = [];
         this.maxHistory = 600;
+
+        this.rewoundFrames = 0;
     }
 
     record() {
 
         const snapshot = {
+
+            // Player position
             x: this.player.x,
             y: this.player.y,
 
+            // Previous position
+            previousX: this.player.previousX,
+            previousY: this.player.previousY,
+
+            // Velocity
             vx: this.player.vx,
             vy: this.player.vy,
 
+            // Player state
             onGround: this.player.onGround,
             direction: this.player.direction,
 
+            // Camera
             cameraX: this.camera.x,
-            cameraY: this.camera.y
+            cameraY: this.camera.y,
+
+            // Map tile states
+            tiles: this.map.tiles.map(tile => ({
+
+                type: tile.type,
+                color: tile.color,
+
+                bumpOffset: tile.bumpOffset,
+                bumpFrames: tile.bumpFrames
+
+            }))
         };
 
         this.history.push(snapshot);
@@ -318,19 +365,24 @@ class TimeRewind {
 
     rewind() {
 
-        // Keep at least one snapshot
         if (this.history.length <= 1) {
             return;
         }
 
-        // Remove current state
+        // Remove current future frame
         this.history.pop();
 
-        // Restore previous state
-        const state = this.history[this.history.length - 1];
+        this.rewoundFrames++;
 
+        const state =
+            this.history[this.history.length - 1];
+
+        // Restore player
         this.player.x = state.x;
         this.player.y = state.y;
+
+        this.player.previousX = state.previousX;
+        this.player.previousY = state.previousY;
 
         this.player.vx = state.vx;
         this.player.vy = state.vy;
@@ -338,8 +390,22 @@ class TimeRewind {
         this.player.onGround = state.onGround;
         this.player.direction = state.direction;
 
+        // Restore camera
         this.camera.x = state.cameraX;
         this.camera.y = state.cameraY;
+
+        // Restore map
+        for (let i = 0; i < this.map.tiles.length; i++) {
+
+            const tile = this.map.tiles[i];
+            const saved = state.tiles[i];
+
+            tile.type = saved.type;
+            tile.color = saved.color;
+
+            tile.bumpOffset = saved.bumpOffset;
+            tile.bumpFrames = saved.bumpFrames;
+        }
     }
 }
 
@@ -387,7 +453,8 @@ class Game {
 
         this.rewind = new TimeRewind(
             this.player,
-            this.camera
+            this.camera,
+            this.map
         );
 
         this.rewind.record();
@@ -397,24 +464,9 @@ class Game {
 
         window.addEventListener("keydown", e => {
 
-            if (e.repeat) return;
-
             this.keys[e.key] = true;
 
-            if (e.key === " ") {
-
-                e.preventDefault();
-
-                this.player.jump();
-            }
-
-        });
-
-        window.addEventListener("keydown", e => {
-
-            this.keys[e.key] = true;
-
-            // Prevent arrow keys and space scrolling page
+            // Prevent browser scrolling
             if ([
                 "ArrowLeft",
                 "ArrowRight",
@@ -422,8 +474,19 @@ class Game {
                 "ArrowDown",
                 " "
             ].includes(e.key)) {
-
                 e.preventDefault();
+            }
+
+            // Ignore repeated keydown events
+            if (e.repeat) return;
+
+            // Jump
+            if (e.key === " ") {
+
+                const sprinting =
+                    this.keys["z"] || this.keys["Z"];
+
+                this.player.jump(sprinting);
             }
         });
 
@@ -431,7 +494,6 @@ class Game {
 
             this.keys[e.key] = false;
         });
-
     }
 
     update() {
@@ -455,7 +517,9 @@ class Game {
 
         this.camera.update(this.player);
 
-        // Save current state
+        this.map.update();
+
+        // Save complete game state
         this.rewind.record();
     }
 
@@ -567,14 +631,78 @@ class Tile extends Sprite {
         const colors = {
             "#": "#478B48",
             "B": "#A66A3F",
-            "?": "#E5B52F"
+            "?": "#E5B52F",
+            "U": "#777777"
         };
 
         super(x, y, 40, 40, colors[type]);
 
         this.type = type;
-
         this.solid = true;
+
+        // Bump animation
+        this.bumpOffset = 0;
+        this.bumpFrames = 0;
+        this.maxBumpFrames = 12;
+    }
+
+    hit() {
+
+        // Only unused question blocks can be activated
+        if (this.type !== "?") return;
+
+        // Become a used block
+        this.type = "U";
+        this.color = "#777777";
+
+        // Start bump animation
+        this.bumpFrames = this.maxBumpFrames;
+    }
+
+    update() {
+
+        if (this.bumpFrames > 0) {
+
+            const progress =
+                1 - this.bumpFrames / this.maxBumpFrames;
+
+            this.bumpOffset =
+                -Math.sin(progress * Math.PI) * 12;
+
+            this.bumpFrames--;
+
+        } else {
+
+            this.bumpOffset = 0;
+        }
+    }
+
+    draw(ctx, camera) {
+
+        ctx.fillStyle = this.color;
+
+        ctx.fillRect(
+            this.x - camera.x,
+            this.y + this.bumpOffset - camera.y,
+            this.width,
+            this.height
+        );
+
+        // Draw question mark
+        if (this.type === "?") {
+
+            ctx.fillStyle = "white";
+            ctx.font = "bold 28px Arial";
+            ctx.textAlign = "center";
+
+            ctx.fillText(
+                "?",
+                this.x - camera.x + 20,
+                this.y - camera.y + 30
+            );
+
+            ctx.textAlign = "left";
+        }
     }
 }
 
@@ -618,6 +746,13 @@ class TileMap {
                     new Tile(x, y, type)
                 );
             }
+        }
+    }
+
+    update() {
+
+        for (const tile of this.tiles) {
+            tile.update();
         }
     }
 

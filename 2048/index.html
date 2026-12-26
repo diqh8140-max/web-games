@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>2048</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <main class="game">
+
+        <h1>2048</h1>
+
+        <!-- Game settings -->
+        <section class="settings">
+
+            <label>
+                Rows:
+                <input id="rows"
+                       type="number"
+                       min="2"
+                       max="10"
+                       value="4">
+            </label>
+
+            <label>
+                Columns:
+                <input id="cols"
+                       type="number"
+                       min="2"
+                       max="10"
+                       value="4">
+            </label>
+
+            <button id="startBtn">
+                Start Game
+            </button>
+
+        </section>
+
+        <!-- Score -->
+        <section class="score">
+            Score: <span id="score">0</span>
+        </section>
+
+        <!-- Game board -->
+        <section id="board" class="board">
+        </section>
+
+        <!-- Controls -->
+        <section class="controls">
+
+            <button id="undoBtn">
+                ←Undo
+            </button>
+            <button id="redoBtn">
+                →Redo
+            </button>
+
+            <button id="aiBtn">
+                AI Auto
+            </button>
+
+        </section>
+
+        <p id="message"></p>
+
+        <!-- AI Lab -->
+        <section class="ai-lab">
+
+            <h2>AI Lab</h2>
+            <p class="lab-subtitle">Milestone Achievement Statistics</p>
+
+            <div class="lab-summary">
+                <div class="lab-stat">
+                    <span>Total Games</span>
+                    <strong id="totalGames">0</strong>
+                </div>
+
+                <div class="lab-stat">
+                    <span>Best Milestone</span>
+                    <strong id="bestMilestone">None</strong>
+                </div>
+            </div>
+
+            <div class="milestone-list">
+
+                <div class="milestone-row" data-milestone="2048">
+                    <div class="milestone-info">
+                        <strong>2048</strong>
+                        <span id="games-2048">0 / 0</span>
+                        <span id="rate-2048">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-2048"></div>
+                    </div>
+                </div>
+
+                <div class="milestone-row" data-milestone="4096">
+                    <div class="milestone-info">
+                        <strong>4096</strong>
+                        <span id="games-4096">0 / 0</span>
+                        <span id="rate-4096">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-4096"></div>
+                    </div>
+                </div>
+
+                <div class="milestone-row" data-milestone="8192">
+                    <div class="milestone-info">
+                        <strong>8192</strong>
+                        <span id="games-8192">0 / 0</span>
+                        <span id="rate-8192">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-8192"></div>
+                    </div>
+                </div>
+
+                <div class="milestone-row" data-milestone="16384">
+                    <div class="milestone-info">
+                        <strong>16384</strong>
+                        <span id="games-16384">0 / 0</span>
+                        <span id="rate-16384">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-16384"></div>
+                    </div>
+                </div>
+
+                <div class="milestone-row" data-milestone="32768">
+                    <div class="milestone-info">
+                        <strong>32768</strong>
+                        <span id="games-32768">0 / 0</span>
+                        <span id="rate-32768">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-32768"></div>
+                    </div>
+                </div>
+
+                <div class="milestone-row" data-milestone="65536">
+                    <div class="milestone-info">
+                        <strong>65536</strong>
+                        <span id="games-65536">0 / 0</span>
+                        <span id="rate-65536">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="bar-65536"></div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

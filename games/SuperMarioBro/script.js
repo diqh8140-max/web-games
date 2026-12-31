@@ -619,8 +619,20 @@ class TimeRewind {
         
         // Restore enemies
         this.game.map.enemies = state.enemies.map(
-            enemyState => Goomba.fromState(enemyState)
-        );
+            enemyState => {
+
+                if (enemyState.type === "goomba") {
+                    return Goomba.fromState(enemyState);
+                }
+
+                if (enemyState.type === "koopa") {
+                    return Koopa.fromState(enemyState);
+                }
+
+                return null;
+
+            }
+        ).filter(enemy => enemy !== null);
 
         this.player.level = state.level;
         this.player.height = state.height;
@@ -653,7 +665,7 @@ class Game {
             ".......BBB?...M.M.S...........",
             "..............................",
             "..............................",
-            ".............CCC....#...E.#...",
+            ".............CCC....#.K.E.#...",
             "##############################"
 
         ];
@@ -1398,6 +1410,16 @@ class TileMap {
 
                     this.enemies.push(
                         new Goomba(x, y)
+                    );
+
+                    continue;
+                }
+
+                // Generate Koopa
+                if (type === "K") {
+
+                    this.enemies.push(
+                        new Koopa(x, y)
                     );
 
                     continue;
@@ -2479,6 +2501,307 @@ class Goomba extends Enemy {
         goomba.defeated = state.defeated;
 
         return goomba;
+    }
+}
+
+class Koopa extends Enemy {
+
+    constructor(x, y) {
+
+        super(x, y + 8, 32, 32, "#228B22");
+
+        this.type = "koopa";
+
+        // Movement
+        this.vx = -1.2;
+        this.vy = 0;
+
+        this.gravity = 0.5;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        this.onGround = false;
+
+        // Shell states
+        this.shellMode = false;
+        this.shellMoving = false;
+
+        this.shellSpeed = 8;
+    }
+
+    canBeDefeatedBy(source) {
+
+        return (
+            source === "fireball" ||
+            source === "star"
+        );
+    }
+
+    defeat(source) {
+
+        if (this.defeated) return;
+
+        super.defeat(source);
+    }
+
+    takeDamage(source) {
+
+        if (this.defeated || !this.active) return;
+
+        if (source === "stomp") {
+
+            // First stomp: become shell
+            if (!this.shellMode) {
+
+                this.shellMode = true;
+                this.shellMoving = false;
+
+                this.vx = 0;
+
+                return;
+            }
+
+            // Second or later stomp:
+            // Start or reverse shell
+            if (!this.shellMoving) {
+
+                this.shellMoving = true;
+
+                this.vx = this.shellSpeed;
+
+            } else {
+
+                this.vx *= -1;
+            }
+
+            return;
+        }
+
+        if (this.canBeDefeatedBy(source)) {
+            this.defeat(source);
+        }
+    }
+
+    update(tiles) {
+
+        if (!this.active) return;
+
+        this.previousX = this.x;
+        this.previousY = this.y;
+
+        // =================================
+        // 1. Horizontal movement
+        // =================================
+
+        this.x += this.vx;
+
+        if (this.vx !== 0) {
+
+            for (const tile of tiles) {
+
+                if (!tile.solid) continue;
+
+                const overlapY =
+                    this.y < tile.y + tile.height &&
+                    this.y + this.height > tile.y;
+
+                const overlapX =
+                    this.x < tile.x + tile.width &&
+                    this.x + this.width > tile.x;
+
+                if (!overlapX || !overlapY) continue;
+
+                // Moving right
+                if (this.vx > 0) {
+
+                    this.x = tile.x - this.width;
+
+                    this.vx = -Math.abs(this.vx);
+
+                }
+
+                // Moving left
+                else if (this.vx < 0) {
+
+                    this.x = tile.x + tile.width;
+
+                    this.vx = Math.abs(this.vx);
+                }
+            }
+        }
+
+        // =================================
+        // 2. Vertical movement
+        // =================================
+
+        this.vy += this.gravity;
+        this.y += this.vy;
+
+        this.onGround = false;
+
+        for (const tile of tiles) {
+
+            if (!tile.solid) continue;
+
+            const overlapX =
+                this.x + this.width > tile.x &&
+                this.x < tile.x + tile.width;
+
+            const overlapY =
+                this.y + this.height > tile.y &&
+                this.y < tile.y + tile.height;
+
+            if (!overlapX || !overlapY) continue;
+
+            // Landing on ground
+            if (
+                this.vy >= 0 &&
+                this.previousY + this.height <= tile.y
+            ) {
+
+                this.y = tile.y - this.height;
+
+                this.vy = 0;
+
+                this.onGround = true;
+
+            }
+
+            // Hitting ceiling
+            else if (
+                this.vy < 0 &&
+                this.previousY >= tile.y + tile.height
+            ) {
+
+                this.y = tile.y + tile.height;
+
+                this.vy = 0;
+            }
+        }
+    }
+
+    draw(ctx, camera) {
+
+        if (!this.active) return;
+
+        const x = this.x - camera.x;
+        const y = this.y - camera.y;
+
+        if (this.shellMode) {
+
+            // Shell
+            ctx.fillStyle = "#16852A";
+
+            ctx.beginPath();
+
+            ctx.ellipse(
+                x + 16,
+                y + 19,
+                16,
+                13,
+                0,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+
+            ctx.strokeStyle = "#0B4D1B";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Shell pattern
+            ctx.strokeStyle = "#A5D66D";
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(x + 16, y + 7);
+            ctx.lineTo(x + 16, y + 31);
+            ctx.moveTo(x + 5, y + 19);
+            ctx.lineTo(x + 27, y + 19);
+            ctx.stroke();
+
+        } else {
+
+            // Head
+            ctx.fillStyle = "#55B84A";
+
+            ctx.beginPath();
+            ctx.arc(x + 16, y + 9, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Shell/body
+            ctx.fillStyle = "#16852A";
+            ctx.fillRect(x + 3, y + 16, 26, 15);
+
+            // Eyes
+            ctx.fillStyle = "white";
+            ctx.fillRect(x + 8, y + 5, 6, 7);
+            ctx.fillRect(x + 19, y + 5, 6, 7);
+
+            ctx.fillStyle = "black";
+            ctx.fillRect(x + 11, y + 7, 3, 4);
+            ctx.fillRect(x + 21, y + 7, 3, 4);
+
+            // Feet
+            ctx.fillStyle = "#E8C58A";
+            ctx.fillRect(x + 1, y + 28, 12, 4);
+            ctx.fillRect(x + 19, y + 28, 12, 4);
+        }
+    }
+
+    getState() {
+
+        return {
+            type: "koopa",
+
+            x: this.x,
+            y: this.y,
+
+            vx: this.vx,
+            vy: this.vy,
+
+            previousX: this.previousX,
+            previousY: this.previousY,
+
+            onGround: this.onGround,
+
+            shellMode: this.shellMode,
+            shellMoving: this.shellMoving,
+            shellSpeed: this.shellSpeed,
+
+            active: this.active,
+            defeated: this.defeated
+        };
+    }
+
+    static fromState(state) {
+
+        const koopa = new Koopa(
+            state.x,
+            state.y - 8
+        );
+
+        koopa.x = state.x;
+        koopa.y = state.y;
+
+        koopa.vx = state.vx;
+        koopa.vy = state.vy;
+
+        koopa.previousX = state.previousX;
+        koopa.previousY = state.previousY;
+
+        koopa.onGround = state.onGround;
+
+        koopa.shellMode = state.shellMode;
+        koopa.shellMoving = state.shellMoving;
+        koopa.shellSpeed = state.shellSpeed;
+
+        koopa.active = state.active;
+        koopa.defeated = state.defeated;
+
+        return koopa;
     }
 }
 

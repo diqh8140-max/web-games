@@ -9,7 +9,8 @@ Every game has AI mode and rewind system
 
 ## Games
 
-- [Snake](https://diqh8140-max.github.io/web-games/snake/)
-- [Flappy Bird](https://diqh8140-max.github.io/web-games/FlappyBird)
-- [Sokoban](https://diqh8140-max.github.io/web-games/sokoban)
-- [2048](https://diqh8140-max.github.io/web-games/2048)
+- [Snake](https://diqh8140-max.github.io/web-games/games/snake/)
+- [Flappy Bird](https://diqh8140-max.github.io/web-games/games/FlappyBird)
+- [Sokoban](https://diqh8140-max.github.io/web-games/games/sokoban)
+- [2048](https://diqh8140-max.github.io/web-games/games/2048)
+- [Mario](https://diqh8140-max.github.io/web-games/games/SuperMarioBro)
